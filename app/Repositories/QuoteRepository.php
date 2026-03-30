@@ -7,6 +7,21 @@ class QuoteRepository extends Repository
 
     private string $orderClause = "ORDER BY CASE WHEN q.statut = 'en_cours' THEN COALESCE(q.updated_at, q.date_devis) ELSE q.date_devis END DESC, q.id DESC";
 
+    public function findAll()
+    {
+        $stmt = $this->db->prepare(
+            "SELECT q.*, CONCAT(u.prenom, ' ', u.nom) AS vendeur_nom
+             FROM {$this->table} q
+             LEFT JOIN users u ON q.user_id = u.id
+             {$this->orderClause}"
+        );
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    public function save($entity) { return null; }
+    public function update($entity) { return null; }
+
     public function findById(int $id): ?array
     {
         $stmt = $this->db->prepare(

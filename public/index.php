@@ -67,6 +67,52 @@ spl_autoload_register(function (string $class) {
 });
 
 // ============================================================
+//  Handlers globaux — toutes les erreurs → storage/logs
+// ============================================================
+
+// 1. Exceptions non catchées
+set_exception_handler(function (Throwable $e): void {
+    Logger::exception($e);
+    http_response_code(500);
+    if (class_exists('View') && file_exists(ROOT . '/app/Views/errors/500.php')) {
+        View::simple('errors/500');
+    } else {
+        echo 'Une erreur interne est survenue.';
+    }
+    exit();
+});
+
+// 2. Erreurs PHP (warnings, notices, etc.)
+set_error_handler(function (int $errno, string $errstr, string $errfile, int $errline): bool {
+    if (!($errno & error_reporting())) {
+        return false; // Respecter le @ (suppression d'erreur)
+    }
+    $levelMap = [
+        E_WARNING           => 'WARN',
+        E_NOTICE            => 'INFO',
+        E_USER_ERROR        => 'ERROR',
+        E_USER_WARNING      => 'WARN',
+        E_USER_NOTICE       => 'INFO',
+        E_DEPRECATED        => 'INFO',
+        E_USER_DEPRECATED   => 'INFO',
+    ];
+    $level  = $levelMap[$errno] ?? 'ERROR';
+    $method = 'error';
+    if ($level === 'WARN')  $method = 'warning';
+    if ($level === 'INFO')  $method = 'info';
+    Logger::$method('PHP_ERROR', $errstr, ['file' => $errfile, 'line' => $errline, 'code' => $errno]);
+    return false; // Laisser PHP gérer aussi (error_log natif)
+});
+
+// 3. Erreurs fatales (Fatal error, Parse error) — détectées à l'arrêt du script
+register_shutdown_function(function (): void {
+    $err = error_get_last();
+    if ($err && in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+        Logger::error('PHP_FATAL', $err['message'], ['file' => $err['file'], 'line' => $err['line']]);
+    }
+});
+
+// ============================================================
 //  Demarrage
 // ============================================================
 $app    = new App();
