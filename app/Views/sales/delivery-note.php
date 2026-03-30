@@ -1,0 +1,408 @@
+<?php
+$pdfMode = !empty($pdfMode);
+
+if (!function_exists('invoiceDecode')) {
+    function invoiceDecode($value): string { return html_entity_decode((string)$value, ENT_QUOTES, 'UTF-8'); }
+}
+if (!function_exists('invoiceEscape')) {
+    function invoiceEscape($value): string { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'); }
+}
+if (!function_exists('invoiceClip')) {
+    function invoiceClip($value, int $max = 180): string {
+        $text = trim(invoiceDecode($value));
+        if ($text === '') return '';
+        if (function_exists('mb_substr') && function_exists('mb_strlen')) {
+            return mb_strlen($text, 'UTF-8') > $max ? mb_substr($text, 0, $max, 'UTF-8') . '…' : $text;
+        }
+        return strlen($text) > $max ? substr($text, 0, $max) . '…' : $text;
+    }
+}
+if (!function_exists('invoicePreparePdfLogo')) {
+    function invoicePreparePdfLogo(string $absolutePath): string {
+        $absolutePath = trim($absolutePath);
+        if ($absolutePath === '' || !is_file($absolutePath) || !is_readable($absolutePath)) return '';
+        $normalized = str_replace('\\', '/', $absolutePath);
+        $size = @filesize($absolutePath) ?: 0; $info = @getimagesize($absolutePath);
+        if (!$info) return $normalized;
+        [$width, $height, $type] = $info;
+        if ($size <= 850000 && $width <= 900 && $height <= 360) return $normalized;
+        if (!function_exists('imagecreatetruecolor')) return $normalized;
+        $cacheDir = ROOT . '/storage/mpdf';
+        if (!is_dir($cacheDir)) @mkdir($cacheDir, 0775, true);
+        $cacheBase = 'logo_' . md5($absolutePath . '|' . (@filemtime($absolutePath) ?: 0)) . '.jpg';
+        $cachePath = $cacheDir . '/' . $cacheBase;
+        if (is_file($cachePath) && is_readable($cachePath)) return str_replace('\\', '/', $cachePath);
+        switch ($type) {
+            case IMAGETYPE_JPEG: $src = @imagecreatefromjpeg($absolutePath); break;
+            case IMAGETYPE_PNG:  $src = @imagecreatefrompng($absolutePath);  break;
+            case IMAGETYPE_WEBP: $src = function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($absolutePath) : false; break;
+            default: $src = false;
+        }
+        if (!$src) return $normalized;
+        $maxWidth = 700; $maxHeight = 240;
+        $ratio = min($maxWidth / max(1, $width), $maxHeight / max(1, $height), 1);
+        $newWidth = max(1, (int)round($width * $ratio)); $newHeight = max(1, (int)round($height * $ratio));
+        $dst = imagecreatetruecolor($newWidth, $newHeight);
+        $white = imagecolorallocate($dst, 255, 255, 255);
+        imagefill($dst, 0, 0, $white);
+        imagecopyresampled($dst, $src, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
+        $saved = @imagejpeg($dst, $cachePath, 82);
+        imagedestroy($src); imagedestroy($dst);
+        return $saved ? str_replace('\\', '/', $cachePath) : $normalized;
+    }
+}
+if (!function_exists('invoiceLogoSrc')) {
+    function invoiceLogoSrc(string $logoPath, bool $pdfMode = false): string {
+        $logoPath = trim($logoPath);
+        if ($logoPath === '' || str_starts_with($logoPath, 'data:')) return '';
+        $relativePath = preg_replace('#^public/#', '', ltrim($logoPath, '/'));
+        $absolutePath = ROOT . '/public/' . $relativePath;
+        if (is_file($absolutePath) && is_readable($absolutePath)) {
+            return $pdfMode ? invoicePreparePdfLogo($absolutePath) : (function_exists('asset') ? asset($logoPath) : '');
+        }
+        return $pdfMode ? '' : (function_exists('asset') ? asset($logoPath) : '');
+    }
+}
+
+$saleDate  = !empty($sale['date_vente']) ? date('d/m/Y', strtotime((string)$sale['date_vente'])) : date('d/m/Y');
+$bdlRef    = $bdlRef ?? ('BDL-' . date('Y', strtotime((string)($sale['date_vente'] ?? 'now'))) . '-00000');
+
+$storeSettings = function_exists('storeSettings') ? storeSettings() : [];
+$company       = function_exists('companyProfile') ? companyProfile() : [];
+
+$brandName = invoiceClip($storeSettings['store_name'] ?? $company['name'] ?? 'Gestion Magasin', 80);
+$logoPath  = invoiceClip((string)($storeSettings['logo_path'] ?? ''), 255);
+$logoSrc   = invoiceLogoSrc($logoPath, $pdfMode);
+$tagline   = invoiceClip($storeSettings['store_tagline'] ?? '', 90);
+
+$capitalValue   = invoiceClip($storeSettings['company_capital'] ?? $company['capital'] ?? '', 40);
+$currency       = strtoupper(invoiceClip((string)($storeSettings['company_capital_currency'] ?? $company['capital_currency'] ?? 'MAD'), 8) ?: 'MAD');
+$capitalDisplay = trim($capitalValue . ($capitalValue !== '' ? ' ' . $currency : ''));
+
+$companyName      = invoiceClip($company['name'] ?? $brandName, 90);
+$companyLegalForm = invoiceClip($company['legal_form'] ?? '', 70);
+$companyAddress   = invoiceClip($company['address'] ?? '', 160);
+$companyCity      = invoiceClip($company['city'] ?? '', 70);
+$companyPhone     = invoiceClip($company['phone'] ?? '', 40);
+$companyEmail     = invoiceClip($company['email'] ?? '', 90);
+$companyIce       = invoiceClip($company['ice'] ?? '', 40);
+$companyIf        = invoiceClip($company['if'] ?? '', 40);
+$companyRc        = invoiceClip($company['rc'] ?? '', 40);
+$companyPatente   = invoiceClip($company['patente'] ?? '', 40);
+$companyCnss      = invoiceClip($company['cnss'] ?? '', 40);
+$companyBank      = invoiceClip($company['bank'] ?? '', 70);
+$companyRib       = invoiceClip($company['rib'] ?? '', 80);
+
+$clientName    = invoiceClip($sale['client_nom'] ?? 'Client', 90);
+$clientPhone   = invoiceClip($sale['client_telephone'] ?? '', 40);
+$clientAddress = invoiceClip($sale['client_adresse'] ?? '', 180);
+$clientIce     = invoiceClip($sale['client_ice'] ?? '', 40);
+
+$companyAddressLine = trim($companyAddress . ($companyCity !== '' ? ', ' . $companyCity : ''));
+$bdlUrl = BASE_URL . '/sales/' . (int)($sale['id'] ?? 0) . '/delivery-note';
+
+$C1 = '#1a3a5c';
+$C2 = '#e8f0f8';
+$C3 = '#2d5478';
+$C4 = '#4a6d8c';
+$C5 = '#dde3ea';
+$C6 = '#f7f9fc';
+$C7 = '#555555';
+$C9 = '#7a9cb8';
+$C0 = '#2d5078';
+?>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Bon de Livraison <?= invoiceEscape($bdlRef) ?></title>
+  <style>
+    body {
+      margin: 0; padding: 0;
+      font-family: dejavusans, DejaVu Sans, Arial, sans-serif;
+      font-size: 10.5px; color: #222; line-height: 1.45;
+      background: <?= $pdfMode ? '#ffffff' : '#eef2f7' ?>;
+    }
+    .toolbar {
+      text-align: right; padding: 10px 18px; background: #fff;
+      border-bottom: 2px solid <?= $C1 ?>; margin-bottom: 0;
+    }
+    .btn {
+      display: inline-block; padding: 7px 14px; font-size: 11px;
+      font-weight: bold; text-decoration: none; margin-left: 6px;
+      border: 2px solid <?= $C1 ?>; color: <?= $C1 ?>; background: #fff;
+    }
+    .btn-primary { background: <?= $C1 ?>; color: #fff; }
+    .wrap {
+      width: <?= $pdfMode ? '100%' : '210mm' ?>;
+      margin: 0 auto; background: #fff;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    td, th { vertical-align: top; word-wrap: break-word; }
+    @media print {
+      body { background: #fff; }
+      .toolbar { display: none; }
+      .wrap { width: 100%; padding-bottom: 26mm; }
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        color-adjust: exact !important;
+      }
+      .footer-fixed { position: fixed; bottom: 0; left: 0; right: 0; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+<?php if (!$pdfMode): ?>
+<div class="toolbar">
+  <a class="btn" href="<?= BASE_URL ?>/sales/<?= (int)($sale['id'] ?? 0) ?>">&#8592; Retour</a>
+  <button class="btn" onclick="window.print()" style="cursor:pointer;">&#128438; Imprimer</button>
+  <a class="btn btn-primary" href="<?= invoiceEscape($bdlUrl) ?>?pdf=1">&#11015; Télécharger PDF</a>
+</div>
+<?php endif; ?>
+
+<div class="wrap">
+
+<!-- ════ HEADER ════ -->
+<table style="background-color:<?= $C1 ?>; width:100%;">
+  <tr>
+    <td style="width:55%; padding:6mm 5mm 5mm 6mm; vertical-align:middle;">
+      <?php if ($logoSrc !== ''): ?>
+        <div style="margin-bottom:2mm;">
+          <img src="<?= invoiceEscape($logoSrc) ?>"
+               alt="<?= invoiceEscape($companyName ?: $brandName) ?>"
+               style="height:16mm; width:auto; max-width:50mm; display:block;">
+        </div>
+      <?php endif; ?>
+      <div style="font-size:14px; font-weight:bold; color:#ffffff; text-transform:uppercase;">
+        <?= invoiceEscape($companyName ?: $brandName) ?>
+      </div>
+      <?php if ($tagline !== ''): ?>
+        <div style="font-size:9px; color:#a8c4dc; margin-top:1mm;"><?= invoiceEscape($tagline) ?></div>
+      <?php endif; ?>
+    </td>
+    <td style="width:45%; padding:6mm 6mm 5mm 0; vertical-align:middle; text-align:right;">
+      <div style="font-size:26px; font-weight:bold; color:#ffffff; text-transform:uppercase;">BON DE LIVRAISON</div>
+      <table style="width:auto; margin-left:auto; margin-top:3mm;">
+        <tr>
+          <td style="background-color:<?= $C3 ?>; border:1px solid <?= $C4 ?>;
+                     color:#ffffff; font-size:10px; font-weight:bold;
+                     padding:2mm 4mm; text-align:center;">
+            <?= invoiceEscape($bdlRef) ?>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
+<!-- ════ PARTIES + META ════ -->
+<table style="margin-top:5mm; padding:0 6mm;">
+  <tr>
+    <!-- Émis par -->
+    <td style="width:48%; padding:0 4mm 0 6mm; vertical-align:top;">
+      <div style="font-size:8px; font-weight:bold; text-transform:uppercase;
+                  color:<?= $C1 ?>; border-bottom:1px solid <?= $C1 ?>;
+                  padding-bottom:1mm; margin-bottom:2mm;">Émis par</div>
+      <div style="font-size:11px; font-weight:bold; color:#111111; margin-bottom:1mm;"><?= invoiceEscape($companyName ?: $brandName) ?></div>
+      <?php if ($companyLegalForm !== ''): ?><div style="color:<?= $C7 ?>; margin-bottom:0.8mm;"><?= invoiceEscape($companyLegalForm) ?></div><?php endif; ?>
+      <?php if ($companyAddressLine !== ''): ?><div style="color:<?= $C7 ?>; margin-bottom:0.8mm;"><?= invoiceEscape($companyAddressLine) ?></div><?php endif; ?>
+      <?php if ($companyPhone !== ''): ?><div style="color:<?= $C7 ?>; margin-bottom:0.8mm;">Tél : <?= invoiceEscape($companyPhone) ?></div><?php endif; ?>
+      <?php if ($companyEmail !== ''): ?><div style="color:<?= $C7 ?>; margin-bottom:0.8mm;">Email : <?= invoiceEscape($companyEmail) ?></div><?php endif; ?>
+    </td>
+
+    <!-- Destinataire + Infos BDL -->
+    <td style="width:52%; padding:0 6mm 0 4mm; vertical-align:top;">
+
+      <!-- Bloc infos BDL -->
+      <table style="width:100%; margin-bottom:4mm; border:1px solid <?= $C5 ?>; background-color:<?= $C2 ?>;">
+        <tr>
+          <td style="padding:2mm 3mm 1mm; border-bottom:1px solid <?= $C5 ?>;
+                     font-size:8px; font-weight:bold; text-transform:uppercase;
+                     color:<?= $C1 ?>;" colspan="2">Informations de livraison</td>
+        </tr>
+        <tr>
+          <td style="padding:1.5mm 3mm; color:<?= $C7 ?>; font-weight:bold; width:45%; border-bottom:1px solid <?= $C5 ?>;">N° BDL</td>
+          <td style="padding:1.5mm 3mm; font-weight:bold; color:#111; border-bottom:1px solid <?= $C5 ?>;"><?= invoiceEscape($bdlRef) ?></td>
+        </tr>
+        <tr>
+          <td style="padding:1.5mm 3mm; color:<?= $C7 ?>; font-weight:bold; border-bottom:1px solid <?= $C5 ?>;">Date</td>
+          <td style="padding:1.5mm 3mm; color:#111; border-bottom:1px solid <?= $C5 ?>;"><?= invoiceEscape($saleDate) ?></td>
+        </tr>
+        <tr>
+          <td style="padding:1.5mm 3mm; color:<?= $C7 ?>; font-weight:bold; border-bottom:1px solid <?= $C5 ?>;">Réf. Facture</td>
+          <td style="padding:1.5mm 3mm; color:#111; border-bottom:1px solid <?= $C5 ?>;"><?= invoiceEscape($sale['invoice_ref'] ?? '—') ?></td>
+        </tr>
+        <tr>
+          <td style="padding:1.5mm 3mm; color:<?= $C7 ?>; font-weight:bold;">Vendeur</td>
+          <td style="padding:1.5mm 3mm; color:#111;"><?= invoiceEscape($sale['vendeur_nom'] ?? '—') ?></td>
+        </tr>
+      </table>
+
+      <!-- Livré à -->
+      <div style="font-size:8px; font-weight:bold; text-transform:uppercase;
+                  color:<?= $C1 ?>; border-bottom:1px solid <?= $C1 ?>;
+                  padding-bottom:1mm; margin-bottom:2mm;">Livré à</div>
+      <div style="font-size:11px; font-weight:bold; color:#111111; margin-bottom:1mm;">
+        <?= invoiceEscape($clientName ?: 'Client') ?>
+      </div>
+      <div style="color:<?= $C7 ?>; margin-bottom:0.8mm;">
+        <?= $clientAddress !== '' ? nl2br(invoiceEscape($clientAddress)) : '<span style="color:#aaa;">Adresse non renseignée</span>' ?>
+      </div>
+      <?php if ($clientPhone !== ''): ?>
+        <div style="color:<?= $C7 ?>; margin-bottom:0.8mm;">Tél : <?= invoiceEscape($clientPhone) ?></div>
+      <?php endif; ?>
+      <?php if ($clientIce !== ''): ?>
+        <div style="color:<?= $C7 ?>; font-size:9px; margin-bottom:0.8mm;">ICE : <?= invoiceEscape($clientIce) ?></div>
+      <?php endif; ?>
+    </td>
+  </tr>
+</table>
+
+<!-- ════ TABLEAU DES ARTICLES ════ -->
+<table style="margin-top:5mm; border-collapse:collapse; width:100%;">
+  <thead>
+    <tr>
+      <th style="width:12%; background-color:<?= $C1 ?>; color:#ffffff; padding:5px 6px;
+                 text-align:center; font-size:9px; text-transform:uppercase; border:0;">Qté</th>
+      <th style="width:58%; background-color:<?= $C1 ?>; color:#ffffff; padding:5px 6px;
+                 text-align:left; font-size:9px; text-transform:uppercase; border:0;">Désignation</th>
+      <th style="width:30%; background-color:<?= $C1 ?>; color:#ffffff; padding:5px 6px;
+                 text-align:left; font-size:9px; text-transform:uppercase; border:0;">Référence / Catégorie</th>
+    </tr>
+  </thead>
+  <tbody>
+    <?php
+    $rowIndex = 0;
+    foreach ($items as $item):
+      $qty      = (int)($item['quantite'] ?? 0);
+      $prodName = invoiceClip($item['product_nom'] ?? 'Article', 120);
+      $catName  = invoiceClip($item['categorie_nom'] ?? '', 60);
+      $rowBg    = ($rowIndex % 2 === 0) ? '#ffffff' : $C2;
+      $rowIndex++;
+    ?>
+    <tr>
+      <td style="background-color:<?= $rowBg ?>; border-bottom:1px solid <?= $C5 ?>;
+                 padding:6px; text-align:center; font-size:12px; font-weight:bold;">
+        <?= $qty ?>
+      </td>
+      <td style="background-color:<?= $rowBg ?>; border-bottom:1px solid <?= $C5 ?>; padding:6px;">
+        <?= invoiceEscape($prodName) ?>
+      </td>
+      <td style="background-color:<?= $rowBg ?>; border-bottom:1px solid <?= $C5 ?>;
+                 padding:6px; color:<?= $C7 ?>; font-size:9px;">
+        <?= $catName !== '' ? invoiceEscape($catName) : '—' ?>
+      </td>
+    </tr>
+    <?php endforeach; ?>
+    <tr>
+      <td colspan="3" style="background-color:<?= $C1 ?>; height:2px; padding:0; border:0;"></td>
+    </tr>
+    <!-- Ligne total articles -->
+    <tr>
+      <td style="padding:5px 6px; text-align:center; font-weight:bold; background-color:<?= $C6 ?>; border-bottom:1px solid <?= $C5 ?>;">
+        <?= array_sum(array_column($items, 'quantite')) ?>
+      </td>
+      <td colspan="2" style="padding:5px 6px; font-weight:bold; color:<?= $C7 ?>; background-color:<?= $C6 ?>; border-bottom:1px solid <?= $C5 ?>;">
+        Article(s) au total
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- ════ ZONE SIGNATURE / RÉCEPTION ════ -->
+<table style="margin-top:8mm; page-break-inside:avoid;">
+  <tr>
+    <!-- Observations / Notes -->
+    <td style="width:50%; vertical-align:top; padding-right:5mm;">
+      <div style="font-size:8px; font-weight:bold; text-transform:uppercase;
+                  color:<?= $C1 ?>; border-bottom:1px solid <?= $C1 ?>;
+                  padding-bottom:1mm; margin-bottom:2mm;">Observations</div>
+      <div style="border:1px solid <?= $C5 ?>; height:22mm; padding:3mm; background-color:<?= $C6 ?>; font-size:9px; color:#aaa;">
+        &nbsp;
+      </div>
+    </td>
+
+    <!-- Signature réception -->
+    <td style="width:50%; vertical-align:top; padding-left:5mm;">
+      <div style="font-size:8px; font-weight:bold; text-transform:uppercase;
+                  color:<?= $C1 ?>; border-bottom:1px solid <?= $C1 ?>;
+                  padding-bottom:1mm; margin-bottom:2mm;">Reçu par le client</div>
+      <table style="width:100%;">
+        <tr>
+          <td style="width:50%; padding-right:3mm;">
+            <div style="font-size:8px; color:<?= $C7 ?>; margin-bottom:1mm;">Nom &amp; prénom :</div>
+            <div style="border-bottom:1px solid #999; height:6mm; margin-bottom:3mm;"></div>
+            <div style="font-size:8px; color:<?= $C7 ?>; margin-bottom:1mm;">Date de réception :</div>
+            <div style="border-bottom:1px solid #999; height:6mm;"></div>
+          </td>
+          <td style="width:50%; vertical-align:bottom; text-align:center; padding-left:3mm;">
+            <div style="border:1px solid #bbbbbb; height:22mm; vertical-align:bottom;
+                        text-align:center; padding:2mm; font-size:9px; color:#777777;">
+              Signature &amp; cachet
+            </div>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
+</div><!-- /wrap -->
+
+<?php if ($pdfMode): ?>
+<htmlpagefooter name="legal-footer">
+<table style="width:100%; border-collapse:collapse;">
+  <tr>
+    <td colspan="5" style="background-color:<?= $C1 ?>; color:#ffffff;
+                            text-align:center; font-size:9.5px; font-weight:bold;
+                            padding:2mm 6mm; border:0;">
+      Merci de votre confiance &nbsp;—&nbsp; <?= invoiceEscape($companyName ?: $brandName) ?>
+    </td>
+  </tr>
+  <tr><td colspan="5" style="background-color:<?= $C0 ?>; height:1px; padding:0; border:0;"></td></tr>
+  <tr>
+    <td style="background-color:<?= $C1 ?>; padding:1.8mm 3mm; border-right:1px solid <?= $C0 ?>; width:20%;"><div style="font-size:7.5px; color:<?= $C9 ?>; text-transform:uppercase;">ICE</div><div style="font-size:8.5px; color:#ffffff; font-weight:bold;"><?= invoiceEscape($companyIce ?: '—') ?></div></td>
+    <td style="background-color:<?= $C1 ?>; padding:1.8mm 3mm; border-right:1px solid <?= $C0 ?>; width:20%;"><div style="font-size:7.5px; color:<?= $C9 ?>; text-transform:uppercase;">IF</div><div style="font-size:8.5px; color:#ffffff; font-weight:bold;"><?= invoiceEscape($companyIf ?: '—') ?></div></td>
+    <td style="background-color:<?= $C1 ?>; padding:1.8mm 3mm; border-right:1px solid <?= $C0 ?>; width:20%;"><div style="font-size:7.5px; color:<?= $C9 ?>; text-transform:uppercase;">RC</div><div style="font-size:8.5px; color:#ffffff; font-weight:bold;"><?= invoiceEscape($companyRc ?: '—') ?></div></td>
+    <td style="background-color:<?= $C1 ?>; padding:1.8mm 3mm; border-right:1px solid <?= $C0 ?>; width:20%;"><div style="font-size:7.5px; color:<?= $C9 ?>; text-transform:uppercase;">Patente</div><div style="font-size:8.5px; color:#ffffff; font-weight:bold;"><?= invoiceEscape($companyPatente ?: '—') ?></div></td>
+    <td style="background-color:<?= $C1 ?>; padding:1.8mm 3mm; width:20%;"><div style="font-size:7.5px; color:<?= $C9 ?>; text-transform:uppercase;">CNSS</div><div style="font-size:8.5px; color:#ffffff; font-weight:bold;"><?= invoiceEscape($companyCnss ?: '—') ?></div></td>
+  </tr>
+  <tr><td colspan="5" style="background-color:<?= $C0 ?>; height:1px; padding:0; border:0;"></td></tr>
+  <tr>
+    <td style="background-color:<?= $C1 ?>; padding:1.8mm 3mm; border-right:1px solid <?= $C0 ?>;" colspan="2"><div style="font-size:7.5px; color:<?= $C9 ?>; text-transform:uppercase;">Banque</div><div style="font-size:8.5px; color:#ffffff; font-weight:bold;"><?= invoiceEscape($companyBank ?: '—') ?></div></td>
+    <td style="background-color:<?= $C1 ?>; padding:1.8mm 3mm; border-right:1px solid <?= $C0 ?>;" colspan="2"><div style="font-size:7.5px; color:<?= $C9 ?>; text-transform:uppercase;">RIB</div><div style="font-size:8.5px; color:#ffffff; font-weight:bold;"><?= invoiceEscape($companyRib ?: '—') ?></div></td>
+    <td style="background-color:<?= $C1 ?>; padding:1.8mm 3mm;"><div style="font-size:7.5px; color:<?= $C9 ?>; text-transform:uppercase;">Capital social</div><div style="font-size:8.5px; color:#ffffff; font-weight:bold;"><?= invoiceEscape($capitalDisplay ?: '—') ?></div></td>
+  </tr>
+</table>
+</htmlpagefooter>
+<sethtmlpagefooter name="legal-footer" value="on" page="ALL" />
+
+<?php else: ?>
+<table class="footer-fixed" style="margin-top:6mm; width:100%; border-collapse:collapse;">
+  <tr>
+    <td colspan="5" style="background-color:<?= $C1 ?>; color:#ffffff;
+                            text-align:center; font-size:9.5px; font-weight:bold;
+                            padding:2mm 6mm; border:0;">
+      Merci de votre confiance &nbsp;—&nbsp; <?= invoiceEscape($companyName ?: $brandName) ?>
+    </td>
+  </tr>
+  <tr><td colspan="5" style="background-color:<?= $C0 ?>; height:1px; padding:0; border:0;"></td></tr>
+  <tr>
+    <td style="background-color:<?= $C1 ?>; padding:1.8mm 3mm; border-right:1px solid <?= $C0 ?>; width:20%;"><div style="font-size:7.5px; color:<?= $C9 ?>; text-transform:uppercase;">ICE</div><div style="font-size:8.5px; color:#ffffff; font-weight:bold;"><?= invoiceEscape($companyIce ?: '—') ?></div></td>
+    <td style="background-color:<?= $C1 ?>; padding:1.8mm 3mm; border-right:1px solid <?= $C0 ?>; width:20%;"><div style="font-size:7.5px; color:<?= $C9 ?>; text-transform:uppercase;">IF</div><div style="font-size:8.5px; color:#ffffff; font-weight:bold;"><?= invoiceEscape($companyIf ?: '—') ?></div></td>
+    <td style="background-color:<?= $C1 ?>; padding:1.8mm 3mm; border-right:1px solid <?= $C0 ?>; width:20%;"><div style="font-size:7.5px; color:<?= $C9 ?>; text-transform:uppercase;">RC</div><div style="font-size:8.5px; color:#ffffff; font-weight:bold;"><?= invoiceEscape($companyRc ?: '—') ?></div></td>
+    <td style="background-color:<?= $C1 ?>; padding:1.8mm 3mm; border-right:1px solid <?= $C0 ?>; width:20%;"><div style="font-size:7.5px; color:<?= $C9 ?>; text-transform:uppercase;">Patente</div><div style="font-size:8.5px; color:#ffffff; font-weight:bold;"><?= invoiceEscape($companyPatente ?: '—') ?></div></td>
+    <td style="background-color:<?= $C1 ?>; padding:1.8mm 3mm; width:20%;"><div style="font-size:7.5px; color:<?= $C9 ?>; text-transform:uppercase;">CNSS</div><div style="font-size:8.5px; color:#ffffff; font-weight:bold;"><?= invoiceEscape($companyCnss ?: '—') ?></div></td>
+  </tr>
+  <tr><td colspan="5" style="background-color:<?= $C0 ?>; height:1px; padding:0; border:0;"></td></tr>
+  <tr>
+    <td style="background-color:<?= $C1 ?>; padding:1.8mm 3mm; border-right:1px solid <?= $C0 ?>;" colspan="2"><div style="font-size:7.5px; color:<?= $C9 ?>; text-transform:uppercase;">Banque</div><div style="font-size:8.5px; color:#ffffff; font-weight:bold;"><?= invoiceEscape($companyBank ?: '—') ?></div></td>
+    <td style="background-color:<?= $C1 ?>; padding:1.8mm 3mm; border-right:1px solid <?= $C0 ?>;" colspan="2"><div style="font-size:7.5px; color:<?= $C9 ?>; text-transform:uppercase;">RIB</div><div style="font-size:8.5px; color:#ffffff; font-weight:bold;"><?= invoiceEscape($companyRib ?: '—') ?></div></td>
+    <td style="background-color:<?= $C1 ?>; padding:1.8mm 3mm;"><div style="font-size:7.5px; color:<?= $C9 ?>; text-transform:uppercase;">Capital social</div><div style="font-size:8.5px; color:#ffffff; font-weight:bold;"><?= invoiceEscape($capitalDisplay ?: '—') ?></div></td>
+  </tr>
+</table>
+<?php endif; ?>
+</body>
+</html>

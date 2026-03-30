@@ -1,0 +1,25 @@
+# Environnement
+.env
+
+# Dépendances
+/vendor/
+
+# Logs
+storage/logs/*.log
+
+# Fichiers uploadés (données runtime, pas du code)
+storage/bon_commande/*.pdf
+public/uploads/settings/*
+!public/uploads/settings/.gitkeep
+
+# Fichiers système
+*.DS_Store
+Thumbs.db
+public/error_log
+app.zip
+
+# Cache mPDF (généré automatiquement)
+storage/mpdf/
+
+# Claude Code (outil de développement, pas du code source)
+.claude/
