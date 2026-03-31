@@ -257,7 +257,7 @@ class QuoteController
 
         } catch (Throwable $e) {
             $pdo->rollBack();
-            Logger::exception($e, ['context' => 'QuoteController::valider']);
+            Logger::error('QUOTE_VALIDER_ERROR', $e->getMessage(), ['file' => $e->getFile(), 'line' => $e->getLine()]);
             Session::flash('error', 'Erreur lors de la creation du devis.');
             Response::redirect('/quotes/create');
         }
@@ -473,7 +473,7 @@ class QuoteController
             exit();
 
         } catch (\Throwable $e) {
-            Logger::exception($e, ['context' => 'mPDF quote']);
+            Logger::error('QUOTE_PDF_ERROR', $e->getMessage(), ['file' => $e->getFile(), 'line' => $e->getLine()]);
             http_response_code(500);
             exit('Erreur PDF : ' . $e->getMessage());
         }
