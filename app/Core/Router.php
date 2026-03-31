@@ -57,7 +57,7 @@ class Router
     public function notFound(): void
     {
         http_response_code(404);
-        View::simple('errors.404');
+        View::simple('errors/404');
     }
 
     public function redirect(string $url): void
