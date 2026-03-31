@@ -11,7 +11,8 @@ $currentClientType = ($draftData['client_type'] ?? 'particulier') === 'entrepris
   <a href="<?= BASE_URL ?>/quotes" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Retour</a>
 </div>
 
-<div class="row fade-in" style="align-items:flex-start">
+<div class="row fade-in" style="align-items:flex-start"
+  data-entreprise-search-url="<?= BASE_URL ?>/api/entreprises/search">
 
   <div style="flex:2;min-width:300px">
     <div class="card mb-4">
@@ -103,9 +104,10 @@ $currentClientType = ($draftData['client_type'] ?? 'particulier') === 'entrepris
             </select>
           </div>
 
-          <div class="form-field">
+          <div class="form-field" style="position:relative">
             <label class="form-label" id="clientNomLabel"><?= $currentClientType === 'entreprise' ? 'Raison sociale *' : 'Nom du client *' ?></label>
-            <input type="text" name="client_nom" class="form-control" placeholder="Nom complet" value="<?= htmlspecialchars($draftData['client_nom'] ?? '') ?>" required>
+            <input type="text" name="client_nom" id="clientNomInput" class="form-control" placeholder="Nom complet" value="<?= htmlspecialchars($draftData['client_nom'] ?? '') ?>" required autocomplete="off">
+            <div id="entrepriseDropdown" class="product-combo-dropdown" style="display:none;"></div>
           </div>
 
           <div class="form-field">

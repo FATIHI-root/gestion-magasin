@@ -234,10 +234,6 @@ $C0 = '#2d5078';
           <td style="padding:1.5mm 3mm; color:<?= $C7 ?>; font-weight:bold; border-bottom:1px solid <?= $C5 ?>;">Réf. Facture</td>
           <td style="padding:1.5mm 3mm; color:#111; border-bottom:1px solid <?= $C5 ?>;"><?= invoiceEscape($sale['invoice_ref'] ?? '—') ?></td>
         </tr>
-        <tr>
-          <td style="padding:1.5mm 3mm; color:<?= $C7 ?>; font-weight:bold;">Vendeur</td>
-          <td style="padding:1.5mm 3mm; color:#111;"><?= invoiceEscape($sale['vendeur_nom'] ?? '—') ?></td>
-        </tr>
       </table>
 
       <!-- Livré à -->

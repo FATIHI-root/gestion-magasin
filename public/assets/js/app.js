@@ -295,7 +295,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // ── Autocomplete entreprises ────────────────────────────────────────────
   (function () {
-    var createPage         = document.querySelector('[data-sales-create-page]');
+    var createPage         = document.querySelector('[data-entreprise-search-url]');
     var clientNomInput     = document.getElementById('clientNomInput');
     var entrepriseDropdown = document.getElementById('entrepriseDropdown');
     var clientTypeSel      = document.getElementById('clientTypeSelect');

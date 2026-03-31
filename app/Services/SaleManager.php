@@ -154,7 +154,7 @@ class SaleManager
             $draft = $this->saleRepo->findLatestDraftByUser($userId);
         }
 
-        if (!$draft && empty($panier) && empty(trim((string)($draftData['client_nom'] ?? '')))) {
+        if (!$draft && empty($panier)) {
             return null;
         }
 
@@ -260,7 +260,7 @@ class SaleManager
             // Le stock a déjà été réservé (décrémenté) à l'ajout au panier
 
             $this->db->commit();
-            $this->viderPanier();
+            $this->viderPanier(false);
             $this->clearDraftState();
 
             $this->saleRepo->logAudit($draftId, $userId, 'validated');

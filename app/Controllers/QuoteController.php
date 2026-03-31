@@ -115,6 +115,7 @@ class QuoteController
         }
 
         $_SESSION['panier_devis'] = $panier;
+        Logger::info('QUOTE_CART_ADD', "Produit #{$productId} x{$quantite} ajoute au panier devis");
 
         Response::redirect('/quotes/create');
     }
@@ -229,12 +230,19 @@ class QuoteController
             $this->clearPanierDevis();
             unset($_SESSION['devis_draft_id'], $_SESSION['devis_client_data']);
 
+            $savedQuote = $this->quoteRepo->findById($quoteId);
+            Logger::info('QUOTE_CREATED', 'Devis cree : ' . ($savedQuote['quote_ref'] ?? '#' . $quoteId), [
+                'quote_id' => $quoteId,
+                'client'   => $clientData['client_nom'] ?? '—',
+                'total'    => round($totalTtc, 2),
+            ]);
+
             Session::flash('success', 'Devis cree avec succes.');
             Response::redirect('/quotes/' . $quoteId);
 
         } catch (Throwable $e) {
             $pdo->rollBack();
-            error_log('QuoteController::valider error: ' . $e->getMessage());
+            Logger::exception($e, ['context' => 'QuoteController::valider']);
             Session::flash('error', 'Erreur lors de la creation du devis.');
             Response::redirect('/quotes/create');
         }
@@ -288,6 +296,7 @@ class QuoteController
         $quoteRef = $quote['quote_ref'] ?? ('DEV-' . date('Y', strtotime((string)($quote['date_devis'] ?? 'now'))) . '-00000');
 
         if ((int)($_GET['pdf'] ?? 0) === 1) {
+            Logger::info('QUOTE_PDF', "Generation PDF devis #{$id}", ['quote_ref' => $quoteRef]);
             $this->streamQuotePdf($quote, $items, $quoteRef);
             return;
         }
@@ -325,6 +334,7 @@ class QuoteController
         }
 
         if ($this->quoteRepo->cancelQuote($id)) {
+            Logger::info('QUOTE_CANCELLED', "Devis #{$id} annule", ['quote_ref' => $quote['quote_ref'] ?? null]);
             Session::flash('success', 'Devis annule.');
         } else {
             Session::flash('error', "Impossible d'annuler ce devis.");
@@ -365,8 +375,11 @@ class QuoteController
             ];
         }
 
-        // Pré-charger les infos client
-        $_SESSION['draft_client_data'] = [
+        // Pré-charger les infos client avec les bonnes clés du SaleManager
+        Session::remove('sale_draft_id');
+        Session::remove('sale_draft_client');
+        Session::set('sale_force_new_draft', true);
+        $_SESSION['sale_draft_client'] = [
             'client_type'      => $quote['client_type'] ?? 'particulier',
             'client_nom'       => $quote['client_nom'] ?? '',
             'client_ice'       => $quote['client_ice'] ?? '',
@@ -377,7 +390,7 @@ class QuoteController
         // Marquer le devis comme lié (enregistrer après création de la vente)
         $_SESSION['devis_source_id'] = $id;
 
-        unset($_SESSION['draft_id'], $_SESSION['is_new_draft']);
+        Logger::info('QUOTE_CONVERTED', "Devis #{$id} converti en vente", ['quote_ref' => $quote['quote_ref'] ?? null]);
 
         Session::flash('success', 'Panier pre-charge depuis le devis ' . htmlspecialchars($quote['quote_ref'] ?? '#' . $id) . '. Completez la vente.');
         Response::redirect('/sales/create');
@@ -445,7 +458,7 @@ class QuoteController
             exit();
 
         } catch (\Throwable $e) {
-            error_log('mPDF quote error: ' . $e->getMessage());
+            Logger::exception($e, ['context' => 'mPDF quote']);
             http_response_code(500);
             exit('Erreur PDF : ' . $e->getMessage());
         }
