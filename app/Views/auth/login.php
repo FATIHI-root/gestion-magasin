@@ -29,8 +29,8 @@
       <?= Csrf::field() ?>
 
       <label class="login-v2__field">
-        <span class="login-v2__icon"><i class="bi bi-at"></i></span>
-        <input type="email" name="email" class="login-v2__input" placeholder="Email" required autofocus>
+        <span class="login-v2__icon"><i class="bi bi-person"></i></span>
+        <input type="text" name="identifier" class="login-v2__input" placeholder="Email ou nom d'utilisateur" required autofocus autocomplete="username">
       </label>
 
       <label class="login-v2__field login-v2__field--password">

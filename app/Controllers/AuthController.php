@@ -44,15 +44,15 @@ class AuthController
         }
         // ────────────────────────────────────────────────────────────────────
 
-        $email    = clean($_POST['email']    ?? '');
-        $password = clean($_POST['password'] ?? '');
+        $identifier = clean($_POST['identifier'] ?? '');
+        $password   = clean($_POST['password']   ?? '');
 
-        if (empty($email) || empty($password)) {
-            Session::flash('error', 'Email et mot de passe obligatoires.');
+        if (empty($identifier) || empty($password)) {
+            Session::flash('error', 'Identifiant et mot de passe obligatoires.');
             Response::redirect('/login');
         }
 
-        $result = $this->authService->login($email, $password);
+        $result = $this->authService->login($identifier, $password);
 
         if ($result === 'inactive') {
             Session::flash('error', 'Votre compte est suspendu. Veuillez contacter l\'administrateur.');

@@ -15,12 +15,12 @@ class AuthService
      *   - 'inactive' si le compte est suspendu
      *   - false si identifiants incorrects
      */
-    public function login(string $email, string $password)
+    public function login(string $identifier, string $password)
     {
-        $user = $this->userRepo->findByEmail($email);
+        $user = $this->userRepo->findByEmailOrUsername($identifier);
 
         if (!$user || !$user->verifyPassword($password)) {
-            Logger::loginFailed($email);
+            Logger::loginFailed($identifier);
             return false;
         }
 

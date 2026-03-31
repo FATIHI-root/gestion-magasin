@@ -27,6 +27,14 @@ class UserRepository extends Repository
         return $row ? $this->hydrate($row) : null;
     }
 
+    public function findByEmailOrUsername(string $identifier)
+    {
+        $stmt = $this->db->prepare("SELECT * FROM {$this->table} WHERE email = ? OR username = ? LIMIT 1");
+        $stmt->execute([$identifier, $identifier]);
+        $row = $stmt->fetch();
+        return $row ? $this->hydrate($row) : null;
+    }
+
     public function findByRole(string $role)
     {
         $stmt = $this->db->prepare("SELECT * FROM {$this->table} WHERE role = ?");
