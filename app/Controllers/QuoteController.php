@@ -169,6 +169,21 @@ class QuoteController
                 Response::redirect('/quotes/create');
                 return;
             }
+
+            if (!empty($clientData['client_ice']) && !preg_match('/^\d{15}$/', $clientData['client_ice'])) {
+                Session::flash('error', "L'ICE doit contenir exactement 15 chiffres.");
+                Response::redirect('/quotes/create');
+                return;
+            }
+        }
+
+        if (!empty($clientData['client_telephone'])) {
+            $tel = preg_replace('/[\s\-\.]/', '', $clientData['client_telephone']);
+            if (!preg_match('/^\+?[0-9]{8,15}$/', $tel)) {
+                Session::flash('error', 'Le numero de telephone est invalide (8 a 15 chiffres).');
+                Response::redirect('/quotes/create');
+                return;
+            }
         }
 
         // Calculer les totaux

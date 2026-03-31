@@ -240,10 +240,11 @@ class SaleRepository extends Repository
 
         if ($ok) {
             // Générer et stocker la référence de facture unique
-            // Utilise MAX sur les refs existantes pour éviter les doublons
-            // même si des ventes ont été annulées/remboursées après coup
+            // Verrou consultatif pour éviter les doublons en cas d'accès concurrent
             $updatedSale = $this->findById($saleId);
             $year = date('Y', strtotime((string)($updatedSale['date_vente'] ?? 'now')));
+
+            $this->db->prepare("SELECT GET_LOCK('invoice_ref_lock', 5)")->execute();
 
             $stmtMax = $this->db->prepare(
                 "SELECT MAX(CAST(SUBSTRING_INDEX(invoice_ref, '-', -1) AS UNSIGNED)) AS last_seq
@@ -259,6 +260,8 @@ class SaleRepository extends Repository
                 "UPDATE {$this->table} SET invoice_ref = ? WHERE id = ? AND invoice_ref IS NULL"
             );
             $stmt2->execute([$invoiceRef, $saleId]);
+
+            $this->db->prepare("SELECT RELEASE_LOCK('invoice_ref_lock')")->execute();
         }
 
         return $ok;

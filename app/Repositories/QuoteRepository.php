@@ -184,12 +184,17 @@ class QuoteRepository extends Repository
         if ($ok) {
             $updatedQuote = $this->findById($quoteId);
             $year = date('Y', strtotime((string)($updatedQuote['date_devis'] ?? 'now')));
+
+            $this->db->prepare("SELECT GET_LOCK('quote_ref_lock', 5)")->execute();
+
             $seq  = $this->getValidatedQuoteSequence($quoteId);
             $quoteRef = 'DEV-' . $year . '-' . str_pad((string)$seq, 5, '0', STR_PAD_LEFT);
             $stmt2 = $this->db->prepare(
                 "UPDATE {$this->table} SET quote_ref = ? WHERE id = ? AND quote_ref IS NULL"
             );
             $stmt2->execute([$quoteRef, $quoteId]);
+
+            $this->db->prepare("SELECT RELEASE_LOCK('quote_ref_lock')")->execute();
         }
 
         return $ok;

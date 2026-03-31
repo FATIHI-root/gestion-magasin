@@ -181,6 +181,11 @@ class SaleController
                 Response::redirect('/sales/create');
             }
 
+            if (!empty($clientData['client_ice']) && !preg_match('/^\d{15}$/', $clientData['client_ice'])) {
+                Session::flash('error', "L'ICE doit contenir exactement 15 chiffres.");
+                Response::redirect('/sales/create');
+            }
+
             if (
                 $total > 5000
                 && (
@@ -189,6 +194,14 @@ class SaleController
                 )
             ) {
                 Session::flash('error', 'Pour une entreprise au-dela de 5000 MAD, le paiement cash est interdit.');
+                Response::redirect('/sales/create');
+            }
+        }
+
+        if (!empty($clientData['client_telephone'])) {
+            $tel = preg_replace('/[\s\-\.]/', '', $clientData['client_telephone']);
+            if (!preg_match('/^\+?[0-9]{8,15}$/', $tel)) {
+                Session::flash('error', 'Le numero de telephone est invalide (8 a 15 chiffres).');
                 Response::redirect('/sales/create');
             }
         }
