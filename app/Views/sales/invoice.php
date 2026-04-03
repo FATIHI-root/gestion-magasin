@@ -530,14 +530,18 @@ $C0 = '#2d5078'; // séparateur footer
 <table style="margin-top:5mm; border-collapse:collapse; width:100%;">
   <thead>
     <tr>
-      <th style="width:9%; background-color:<?= $C1 ?>; color:#ffffff; padding:5px 6px;
+      <th style="width:7%; background-color:<?= $C1 ?>; color:#ffffff; padding:5px 6px;
                  text-align:center; font-size:9px; text-transform:uppercase; border:0;">Qté</th>
-      <th style="width:47%; background-color:<?= $C1 ?>; color:#ffffff; padding:5px 6px;
+      <th style="width:33%; background-color:<?= $C1 ?>; color:#ffffff; padding:5px 6px;
                  text-align:left; font-size:9px; text-transform:uppercase; border:0;">Désignation</th>
-      <th style="width:22%; background-color:<?= $C1 ?>; color:#ffffff; padding:5px 6px;
+      <th style="width:16%; background-color:<?= $C1 ?>; color:#ffffff; padding:5px 6px;
                  text-align:right; font-size:9px; text-transform:uppercase; border:0;">P.U. HT</th>
-      <th style="width:22%; background-color:<?= $C1 ?>; color:#ffffff; padding:5px 6px;
+      <th style="width:8%; background-color:<?= $C1 ?>; color:#ffffff; padding:5px 6px;
+                 text-align:center; font-size:9px; text-transform:uppercase; border:0;">TVA</th>
+      <th style="width:18%; background-color:<?= $C1 ?>; color:#ffffff; padding:5px 6px;
                  text-align:right; font-size:9px; text-transform:uppercase; border:0;">Montant HT</th>
+      <th style="width:18%; background-color:<?= $C1 ?>; color:#ffffff; padding:5px 6px;
+                 text-align:right; font-size:9px; text-transform:uppercase; border:0;">Montant TTC</th>
     </tr>
   </thead>
   <tbody>
@@ -567,14 +571,22 @@ $C0 = '#2d5078'; // séparateur footer
         <?= invoiceEscape(invoiceMoney($unitHt, $currency)) ?>
       </td>
       <td style="background-color:<?= $rowBg ?>; border-bottom:1px solid <?= $C5 ?>;
-                 padding:5px 6px; text-align:right; font-weight:bold;">
+                 padding:5px 6px; text-align:center;">
+        <?= invoiceEscape(number_format($rate, 0)) ?>%
+      </td>
+      <td style="background-color:<?= $rowBg ?>; border-bottom:1px solid <?= $C5 ?>;
+                 padding:5px 6px; text-align:right;">
         <?= invoiceEscape(invoiceMoney($lineHt, $currency)) ?>
+      </td>
+      <td style="background-color:<?= $rowBg ?>; border-bottom:1px solid <?= $C5 ?>;
+                 padding:5px 6px; text-align:right; font-weight:bold;">
+        <?= invoiceEscape(invoiceMoney($lineTtc, $currency)) ?>
       </td>
     </tr>
     <?php endforeach; ?>
     <!-- Ligne de fermeture accent -->
     <tr>
-      <td colspan="4" style="background-color:<?= $C1 ?>; height:2px; padding:0; border:0;"></td>
+      <td colspan="6" style="background-color:<?= $C1 ?>; height:2px; padding:0; border:0;"></td>
     </tr>
   </tbody>
 </table>
@@ -611,16 +623,6 @@ $C0 = '#2d5078'; // séparateur footer
             <?= invoiceEscape(invoiceMoney($totalHt, $currency)) ?>
           </td>
         </tr>
-        <?php foreach ($tvaBreakdown as $rateKey => $tvaRow): ?>
-        <tr>
-          <td style="padding:4px 8px; border-bottom:1px solid <?= $C5 ?>; color:<?= $C7 ?>; font-weight:bold;">
-            TVA <?= invoiceEscape(number_format((float)$rateKey, 0, ',', ' ')) ?>%
-          </td>
-          <td style="padding:4px 8px; border-bottom:1px solid <?= $C5 ?>; text-align:right; font-weight:bold; color:#111;">
-            <?= invoiceEscape(invoiceMoney($tvaRow['montant_tva'], $currency)) ?>
-          </td>
-        </tr>
-        <?php endforeach; ?>
         <tr>
           <td style="padding:6px 8px; background-color:<?= $C1 ?>; color:#ffffff;
                      font-size:12px; font-weight:bold; border:0;">

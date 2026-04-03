@@ -44,14 +44,14 @@ class UserRepository extends Repository
 
     public function save($user)
     {
-        $stmt = $this->db->prepare("INSERT INTO {$this->table} (nom, prenom, email, password, role, supplier_id) VALUES (?, ?, ?, ?, ?, ?)");
-        return $stmt->execute([$user->getNom(), $user->getPrenom(), $user->getEmail(), $user->getPassword(), $user->getRole(), $user->getSupplierId()]);
+        $stmt = $this->db->prepare("INSERT INTO {$this->table} (nom, prenom, username, email, password, role, supplier_id) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        return $stmt->execute([$user->getNom(), $user->getPrenom(), $user->getUsername(), $user->getEmail(), $user->getPassword(), $user->getRole(), $user->getSupplierId()]);
     }
 
     public function update($user)
     {
-        $stmt = $this->db->prepare("UPDATE {$this->table} SET nom = ?, prenom = ?, email = ?, role = ?, supplier_id = ?, is_active = ? WHERE id = ?");
-        return $stmt->execute([$user->getNom(), $user->getPrenom(), $user->getEmail(), $user->getRole(), $user->getSupplierId(), $user->getIsActive(), $user->getId()]);
+        $stmt = $this->db->prepare("UPDATE {$this->table} SET nom = ?, prenom = ?, username = ?, email = ?, role = ?, supplier_id = ?, is_active = ? WHERE id = ?");
+        return $stmt->execute([$user->getNom(), $user->getPrenom(), $user->getUsername(), $user->getEmail(), $user->getRole(), $user->getSupplierId(), $user->getIsActive(), $user->getId()]);
     }
 
     /** Enregistre la date/heure de la derniere connexion. */
@@ -75,7 +75,7 @@ class UserRepository extends Repository
 
     private function hydrate(array $row)
     {
-        return new User($row['nom'], $row['prenom'], $row['email'], $row['password'], $row['role'], $row['supplier_id'] ? (int)$row['supplier_id'] : null, (int)$row['is_active'], (int)$row['id'], $row['created_at'], $row['last_login_at'] ?? null);
+        return new User($row['nom'], $row['prenom'], $row['email'], $row['password'], $row['role'], $row['supplier_id'] ? (int)$row['supplier_id'] : null, (int)$row['is_active'], (int)$row['id'], $row['created_at'], $row['last_login_at'] ?? null, $row['username'] ?? null);
     }
 
     private function hydrateAll(array $rows)

@@ -402,8 +402,7 @@ class QuoteController
             'client_telephone' => $quote['client_telephone'] ?? '',
         ];
 
-        // Marquer le devis comme lié (enregistrer après création de la vente)
-        $_SESSION['devis_source_id'] = $id;
+        $this->quoteRepo->markConverted($id);
 
         Logger::info('QUOTE_CONVERTED', "Devis #{$id} converti en vente", ['quote_ref' => $quote['quote_ref'] ?? null]);
 

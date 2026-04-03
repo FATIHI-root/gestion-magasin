@@ -182,13 +182,19 @@ class QuoteRepository extends Repository
         ]);
 
         if ($ok) {
-            $updatedQuote = $this->findById($quoteId);
-            $year = date('Y', strtotime((string)($updatedQuote['date_devis'] ?? 'now')));
+            $year = date('Y');
 
             $this->db->prepare("SELECT GET_LOCK('quote_ref_lock', 5)")->execute();
 
-            $seq  = $this->getValidatedQuoteSequence($quoteId);
-            $quoteRef = 'DEV-' . $year . '-' . str_pad((string)$seq, 5, '0', STR_PAD_LEFT);
+            $stmtMax = $this->db->prepare(
+                "SELECT MAX(CAST(SUBSTRING_INDEX(quote_ref, '-', -1) AS UNSIGNED)) AS last_seq
+                 FROM {$this->table} WHERE quote_ref LIKE ?"
+            );
+            $stmtMax->execute(['DEV-' . $year . '-%']);
+            $rowMax   = $stmtMax->fetch();
+            $nextSeq  = (int)($rowMax['last_seq'] ?? 0) + 1;
+            $quoteRef = 'DEV-' . $year . '-' . str_pad((string)$nextSeq, 5, '0', STR_PAD_LEFT);
+
             $stmt2 = $this->db->prepare(
                 "UPDATE {$this->table} SET quote_ref = ? WHERE id = ? AND quote_ref IS NULL"
             );
@@ -223,6 +229,15 @@ class QuoteRepository extends Repository
     {
         $stmt = $this->db->prepare(
             "UPDATE {$this->table} SET statut = 'annulee', updated_at = NOW() WHERE id = ? AND statut != 'annulee'"
+        );
+        $stmt->execute([$id]);
+        return $stmt->rowCount() > 0;
+    }
+
+    public function markConverted(int $id): bool
+    {
+        $stmt = $this->db->prepare(
+            "UPDATE {$this->table} SET statut = 'convertie', updated_at = NOW() WHERE id = ?"
         );
         $stmt->execute([$id]);
         return $stmt->rowCount() > 0;

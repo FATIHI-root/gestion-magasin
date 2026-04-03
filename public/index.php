@@ -195,6 +195,7 @@ $router->get('/users/create',       'UserController', 'create');
 $router->post('/users/store',       'UserController', 'store');
 $router->get('/users/:id/edit',     'UserController', 'edit');
 $router->post('/users/:id/update',  'UserController', 'update');
+$router->post('/users/:id/toggle',  'UserController', 'toggle');
 $router->post('/users/:id/delete',  'UserController', 'delete');
 
 // Parametres magasin

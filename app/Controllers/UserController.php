@@ -28,6 +28,7 @@ class UserController
         verifyCsrf();
         $nom         = clean($_POST['nom'] ?? '');
         $prenom      = clean($_POST['prenom'] ?? '');
+        $username    = clean($_POST['username'] ?? '');
         $email       = clean($_POST['email'] ?? '');
         $password    = $_POST['password'] ?? '';
         $role        = clean($_POST['role'] ?? 'vendeur');
@@ -38,7 +39,13 @@ class UserController
             Response::redirect('/users/create');
         }
 
+        if (!empty($username) && !preg_match('/^[a-zA-Z0-9._-]{3,30}$/', $username)) {
+            Session::flash('error', "Le nom d'utilisateur doit contenir 3 a 30 caracteres (lettres, chiffres, point, tiret).");
+            Response::redirect('/users/create');
+        }
+
         $user = new User($nom, $prenom, $email, '', $role, $supplier_id);
+        $user->setUsername($username ?: null);
         $user->setPassword($password);
         $this->userRepo->save($user);
 
@@ -63,9 +70,11 @@ class UserController
         $role        = clean($_POST['role'] ?? 'vendeur');
         $supplier_id = ($role === 'fournisseur' && !empty($_POST['supplier_id'])) ? (int)$_POST['supplier_id'] : null;
         $newPassword = $_POST['password'] ?? '';
+        $username    = clean($_POST['username'] ?? '');
 
         $user->setNom(clean($_POST['nom'] ?? ''));
         $user->setPrenom(clean($_POST['prenom'] ?? ''));
+        $user->setUsername($username ?: null);
         $user->setEmail(clean($_POST['email'] ?? ''));
         $user->setRole($role);
         $user->setSupplierId($supplier_id);
@@ -83,6 +92,20 @@ class UserController
         }
 
         Session::flash('success', 'Utilisateur modifie avec succes.');
+        Response::redirect('/users');
+    }
+
+    public function toggle(int $id)
+    {
+        verifyCsrf();
+        $user = $this->userRepo->findById($id);
+        if (!$user) { Response::redirect('/users'); }
+        $newStatus = $user->getIsActive() ? 0 : 1;
+        $user->setIsActive($newStatus);
+        $this->userRepo->update($user);
+        $label = $newStatus ? 'active' : 'desactive';
+        Logger::update('Utilisateur', $id, ['nom' => $user->getPrenom().' '.$user->getNom(), 'statut' => $label]);
+        Session::flash('success', 'Compte '.$label.' avec succes.');
         Response::redirect('/users');
     }
 

@@ -13,6 +13,9 @@
       </div>
       <div class="form-row">
         <div class="form-field"><label class="form-label">Email *</label><input type="email" name="email" class="form-control" required></div>
+        <div class="form-field"><label class="form-label">Nom d'utilisateur</label><input type="text" name="username" class="form-control" placeholder="ex: yasser.fatihi (optionnel)" pattern="[a-zA-Z0-9._-]{3,30}"></div>
+      </div>
+      <div class="form-row">
         <div class="form-field"><label class="form-label">Mot de passe *</label><input type="password" name="password" class="form-control" required></div>
       </div>
       <div class="form-row">

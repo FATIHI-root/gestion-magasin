@@ -25,7 +25,7 @@ class AuthService
         }
 
         if (!$user->getIsActive()) {
-            Logger::warning('AUTH_LOGIN_BLOCKED', "Compte suspendu : {$email}");
+            Logger::warning('AUTH_LOGIN_BLOCKED', "Compte suspendu : {$identifier}");
             return 'inactive';
         }
 
@@ -43,7 +43,7 @@ class AuthService
             'role'   => $user->getRole(),
         ]);
 
-        Logger::loginSuccess($email, $user->getRole());
+        Logger::loginSuccess($user->getEmail(), $user->getRole());
         return $user;
     }
 
